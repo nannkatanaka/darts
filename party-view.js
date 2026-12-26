@@ -160,31 +160,10 @@ const PartyView = (() => {
     }
   }
 
-  let payoutTimer;
   function payout(game, dart) {
     const s = Darts.challenge(game);
-    const bubble = $('payout');
     const setup = s.kind === 'near' && game.darts.length < 3;
-    const sign = dart.points > 0 ? '+' : '';
-    const value = sign + dart.points;
-    bubble.textContent = dart.mine ? '地雷！' : setup ? `${s.raw} / ${s.goal}` : value;
-    bubble.className = dart.mine ? 'loss' : dart.points > 0 ? 'win' : '';
-    const edge = Darts.board.edge;
-    const adjust = d => Math.max(13, Math.min(87,50+50*d/edge))+'%';
-    bubble.style.left = adjust(dart.x);
-    bubble.style.top = adjust(dart.y < -105 ? dart.y+54 : dart.y-42);
-    clearTimeout(payoutTimer);
-    for (const animation of bubble.getAnimations()) animation.cancel();
-    bubble.hidden = false;
-    if (!reduced.matches) {
-      const a = bubble.animate([
-        {opacity:0, translate:'0 6px', scale:.85},
-        {opacity:1, translate:'0 0', scale:1.08, offset:.17},
-        {opacity:1, translate:'0 -3px', scale:1, offset:.7},
-        {opacity:0, translate:'0 -8px', scale:1},
-      ],{duration:780, easing:'ease-out'});
-      a.onfinish = () => { bubble.hidden = true; };
-    } else payoutTimer = setTimeout(() => { bubble.hidden = true; }, 620);
+    const value = (dart.points > 0 ? '+' : '') + dart.points;
     if (dart.mine) return '地雷！　ラウンド0点';
     if (s.kind === 'near') {
       const gap = Math.abs(s.goal-s.raw);

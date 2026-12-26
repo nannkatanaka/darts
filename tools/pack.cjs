@@ -4,7 +4,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
-const types = { '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const types = { '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wav': 'audio/wav' };
 function dataUrl(file) {
   const type = types[path.extname(file)];
   if (!type) throw new Error('Unknown asset type: ' + file);
@@ -15,11 +15,11 @@ const licenses = ['Anton', 'Barlow'].map(name => read('assets/fonts/' + name + '
 const styles = ['<style>', read('style.css'), '/*', ...licenses, '*/', '</style>'].join('\n');
 const scripts = [];
 const html = read('index.html')
-  .replace(/<script defer src="([^"]+)"><\/script>/g, (_, src) => {
+  .replace(/<script defer src="([^"?]+)(?:\?[^"]+)?"><\/script>/g, (_, src) => {
     scripts.push(read(src));
     return '';
   })
-  .replace('<link rel="stylesheet" href="style.css">', () => styles)
+  .replace(/<link rel="stylesheet" href="style\.css(?:\?[^"]+)?">/, () => styles)
   .replace(/(["'])(assets\/[\w./-]+)\1/g, (_, quote, file) => quote + dataUrl(file) + quote)
   .replace('</body>', () => '<script>\n' + scripts.join('\n') + '\n</script>\n</body>');
 

@@ -7,14 +7,14 @@
   <meta name="description" content="フリックの速さと方向で投げるダーツ。9投で遊べるQUICK 9、1〜4人で毎回違うお題に挑戦するPARTY 9、301と501を収録。">
   <title>DARTS CLUB | ダーツゲーム</title>
   <link rel="icon" href="assets/emblem.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script defer src="party.js"></script>
   <script defer src="rules.js"></script>
   <script defer src="aim.js"></script>
   <script defer src="controls.js"></script>
-  <script defer src="chalk.js"></script>
-  <script defer src="party-view.js"></script>
-  <script defer src="game.js"></script>
+  <script defer src="effects.js?v=2"></script>
+  <script defer src="party-view.js?v=2"></script>
+  <script defer src="game.js?v=2"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -89,7 +89,8 @@
       <nav aria-label="ゲーム設定">
         <button class="tool" id="party" aria-label="PARTY 9・お題シャッフル" aria-haspopup="dialog"><svg><use href="#dice"/></svg>PARTY 9</button>
         <button class="tool" id="versus"><svg><use href="#people"/></svg><span>2人対戦</span></button>
-        <button class="tool" id="sound" aria-label="効果音" aria-pressed="true" title="効果音をオフ">
+        <button class="tool" id="sound" aria-label="効果音" aria-pressed="true" title="効果音をオフ"
+          data-strike="assets/audio/strike.wav" data-crowd="assets/audio/crowd.wav">
           <svg><use href="#volume"/></svg>
         </button>
         <button class="tool" id="restart" aria-label="最初からやり直す" title="最初からやり直す">
@@ -121,12 +122,16 @@
       <b id="double" hidden>FINAL<em>×2</em></b>
     </section>
     <div id="board" role="button" tabindex="0" aria-label="ダーツボード" aria-describedby="keyboard-help">
-      <div class="face"></div>
-      <svg id="zones" viewBox="-214 -214 428 428" hidden aria-hidden="true"></svg>
-      <svg class="bed" viewBox="-214 -214 428 428" aria-hidden="true"><path id="bed-light"/></svg>
-      <div id="pins" aria-hidden="true"></div>
-      <div id="impact" hidden></div>
-      <div id="payout" aria-hidden="true" hidden></div>
+      <div id="target-face" aria-hidden="true">
+        <div class="face"></div>
+        <svg id="zones" viewBox="-214 -214 428 428" hidden></svg>
+        <svg class="bed" viewBox="-214 -214 428 428"><path id="bed-light"/></svg>
+        <div id="pins"></div>
+      </div>
+      <canvas id="impact" aria-hidden="true" hidden></canvas>
+      <div id="callout" aria-hidden="true" hidden>
+        <div class="hit-title"><strong></strong><span></span></div>
+      </div>
       <img id="ready" class="dart" src="assets/dart.webp" alt="" draggable="false">
       <svg id="gesture" viewBox="-214 -214 428 428" hidden aria-hidden="true">
         <g id="guide-line">
@@ -240,6 +245,7 @@
   </dialog>
 
   <dialog id="result" aria-labelledby="result-title">
+    <canvas id="celebration" aria-hidden="true" hidden></canvas>
     <button class="close" aria-label="閉じる"><svg><use href="#close"/></svg></button>
     <div id="result-mode" class="caption"></div>
     <h2 id="result-title"></h2>

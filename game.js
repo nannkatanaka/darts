@@ -3,6 +3,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const board = $('board');
+  const effects = DartEffects.mount();
   const ready = $('ready');
   const hint = $('hint');
   const advance = $('advance');
@@ -48,14 +49,45 @@
   let flying = false;
   let pose, lastShot, pickup;
 
-  // Short noise bursts and a low resonant knock make the throw and impact sounds.
-  let audio, noise;
+  // Keep one mix bus so muting also silences a cheer already playing.
+  let audio, noise, mix, crowd;
+  const clips = {};
+  async function loadClip(name) {
+    const src = $('sound').dataset[name];
+    if (location.protocol === 'file:' && !src.startsWith('data:')) return;
+    try {
+      const response = await fetch(src);
+      if (response.ok) clips[name] = await audio.decodeAudioData(await response.arrayBuffer());
+    } catch { /* The synthesized strike works without downloaded samples. */ }
+  }
+
+  function playClip(name, volume, speed = 1) {
+    if (!soundOn || !audio || !clips[name]) return false;
+    if (name === 'crowd' && crowd) return true;
+    const source = audio.createBufferSource();
+    source.buffer = clips[name];
+    source.playbackRate.value = speed;
+    const gain = audio.createGain();
+    gain.gain.value = volume;
+    source.connect(gain).connect(mix);
+    if (name === 'crowd') {
+      crowd = source;
+      source.onended = () => { if (source === crowd) crowd = null; };
+    }
+    source.start();
+    return true;
+  }
+
   function unlockAudio() {
     if (!soundOn) return;
     try {
       if (!audio) {
         const Context = window.AudioContext || window.webkitAudioContext;
         audio = new Context();
+        mix = audio.createGain();
+        mix.connect(audio.destination);
+        loadClip('strike');
+        loadClip('crowd');
         noise = audio.createBuffer(1, Math.round(audio.sampleRate * .35), audio.sampleRate);
         const samples = noise.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
@@ -88,7 +120,7 @@
     gain.gain.setValueAtTime(.0001, now);
     gain.gain.linearRampToValueAtTime(volume, now + attack);
     gain.gain.exponentialRampToValueAtTime(.0001, now + length);
-    gain.connect(audio.destination);
+    gain.connect(mix);
     source.start(now);
     source.stop(now + length);
   }
@@ -104,8 +136,28 @@
     write('sound', soundOn);
     updateSoundButton();
     unlockAudio();
+    if (audio) mix.gain.setTargetAtTime(soundOn ? 1 : 0, audio.currentTime, .006);
+    if (!soundOn) crowd?.stop();
     sound('sine', 880, 650, .08, .14);
   };
+
+  function soundOfHit(event, hit) {
+    const strength = .78 + hit.power*.002;
+    const pitch = .94 + hit.power*.002 - Math.abs(hit.x)*.0005;
+    const wood = playClip('strike', strength, pitch);
+    sound('noise', 3700, 650, wood ? .21 : .47, .082);
+    sound('sine', 182, 62, wood ? .12 : .32, .16);
+    if (!event.tier) return;
+    if (event.title === 'BOOM!' || event.title === 'BUST') {
+      sound('noise',750,60,.64,.35);
+      sound('sine',125,32,.32,.39);
+    } else {
+      // Short, inharmonic resonances for the wire and metal surround.
+      sound('sine',1660,1290,.028*event.tier,.18);
+      sound('sine',2865,2430,.014*event.tier,.26);
+      if (event.cheer) playClip('crowd',.58);
+    }
+  }
 
   function announce(text) {
     $('announcement').textContent = text;
@@ -222,8 +274,7 @@
     $('level-name').textContent = level.toUpperCase();
     $('mode').setAttribute('aria-label', mode.name + '・' + level.toUpperCase() + '・難易度とモードを変更');
     $('score-label').textContent = multiplayer() ? 'PLAYER ' + (game.player+1) : countUp() ? 'SCORE' : 'LEFT';
-    drawScore($('score'), game.score);
-    $('score').className = game.score >= 1000 ? 'extra-long' : game.score >= 100 ? 'long' : '';
+    effects.score(game.score, game.darts.length > 0);
     if (party() && multiplayer()) {
       recordLine('trophy','TOP',Math.max(...game.scores),'現在の最高点');
     } else if (party() && best == null) {
@@ -295,8 +346,7 @@
     $('throw-tip').textContent = party() ? '盤面かダーツを上にフリック' : '速いほど上へ、斜めに払うと左右へ';
     reading(lastShot);
     $('pins').replaceChildren();
-    $('impact').hidden = true;
-    $('payout').hidden = true;
+    effects.clear();
     positionReady();
     ready.hidden = false;
     ready.classList.toggle('enter', !initial);
@@ -329,8 +379,6 @@
     if (game.finished && (event.code === 'Space' || event.key === 'Enter') && !event.repeat) openResult();
   });
   ready.onanimationend = () => ready.classList.remove('enter');
-  $('score').onanimationend = () => $('score').classList.remove('bump');
-  $('impact').onanimationend = () => { $('impact').hidden = true; };
 
   function positionDart(x, y, width, tilt) {
     ready.style.left = percent(x);
@@ -410,7 +458,6 @@
     board.classList.remove('flying');
     ready.hidden = true;
     const dart = Darts.throwDart(game, x, y);
-    if (!party()) lightBed(x,y);
     const pin = new Image();
     pin.src = ready.src;
     pin.alt = '';
@@ -418,21 +465,20 @@
     pin.style.setProperty('--tilt', tilt + 'deg');
     place(pin, x, y);
     $('pins').appendChild(pin);
-    place($('impact'), x, y);
-    $('impact').hidden = false;
-    sound('noise', 3400, 550, .58, .122);
-    sound('sine', 183, 66, .34, .19);
-    if (dart.mine) sound('noise',650,75,.52,.33);
-    else if (party() ? dart.points > 0 : dart.label.endsWith('BULL') || dart.points >= 40) {
-      sound('sine', 1290, 1640, .084, .32);
-    }
 
     if (game.finished) updateBest();
     updateScoreboard();
-    if (dart.points) $('score').classList.add('bump');
     const sign = countUp() ? '+' : '−';
     const summary = dart.label + (dart.points ? '　' + sign + dart.points : '');
     const award = Darts.award(game);
+    const cue = DartEffects.cue({
+      dart, award, count:game.darts.length, card:Darts.challenge(game),
+      total:Darts.roundPoints(game), bust:game.bust, countdown:!countUp(),
+      checkout:!countUp() && game.score === 0,
+    });
+    effects.impact(hit, cue);
+    if (!party()) lightBed(x,y);
+    soundOfHit(cue,hit);
     const report = party() ? PartyView.payout(game, dart) :
       game.bust ? 'BUST' : award ? award + '　' + Darts.roundPoints(game) : summary;
     const feedback = award || game.bust || (party() && dart.raw) ? '' : releaseFeedback(hit, dart);
@@ -468,6 +514,7 @@
         return;
       }
       setPose(ThrowAim.flight(from,hit,tilt,t));
+      effects.streak(pose,now);
       flightFrame = requestAnimationFrame(frame);
     }
     flightFrame = requestAnimationFrame(frame);
@@ -486,13 +533,14 @@
     },
     hold,
     turn(angle) {
+      effects.clear();
       reading(null,true,angle);
       clearTimeout(feedbackTimer);
       message('heading','左右で角度を調整　スペースを押して離す');
     },
     begin(type, origin) {
       pickup = origin ? {origin,rest:pose} : null;
-      $('payout').hidden = true;
+      effects.clear();
       unlockAudio();
       clearTimeout(feedbackTimer);
       ready.classList.remove('enter');
@@ -531,6 +579,7 @@
   function restart(mode, rematch = false, nextLevel = level, size = partySize) {
     isDialogOpen()?.close();
     cancelAnimationFrame(flightFrame);
+    crowd?.stop();
     flying = false;
     board.classList.remove('flying');
     if (nextLevel !== level) {
@@ -684,7 +733,8 @@
     $('stats').hidden = multiplayer() || party();
     if (party()) {
       PartyView.result(game, level);
-      showDialog('result');
+      const won = multiplayer() ? new Set(game.scores).size>1 : game.score>=Party.goals[level];
+      finish(won);
       return;
     }
     if (versus()) {
@@ -732,7 +782,13 @@
       cell.append(title, points);
       history.appendChild(cell);
     }
+    finish(quick ? game.score >= target : versus() || (countUp() ? newBest : success));
+  }
+
+  function finish(won) {
     showDialog('result');
+    effects.finish(won);
+    if (won) playClip('crowd',.68);
   }
 
   updateSoundButton();
