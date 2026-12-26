@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+/dist/
+/sites/
+/.codex/
+/.env*
+/docs/phone-qr.png
+/docs/game.webp
+/docs/artwork.md
+/assets/fonts/wordmark.woff2

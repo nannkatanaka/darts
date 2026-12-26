@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161412">
+  <meta name="description" content="フリックの速さと方向で投げるダーツ。9投で遊べるQUICK 9、1〜4人で毎回違うお題に挑戦するPARTY 9、301と501を収録。">
+  <title>DARTS CLUB | ダーツゲーム</title>
+  <link rel="icon" href="assets/emblem.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="party.js"></script>
+  <script defer src="rules.js"></script>
+  <script defer src="aim.js"></script>
+  <script defer src="controls.js"></script>
+  <script defer src="chalk.js"></script>
+  <script defer src="party-view.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="volume" viewBox="0 0 24 24">
+      <path d="M11 4 5.5 9H2v6h3.5l5.5 5zM15.5 8a6 6 0 0 1 0 8M18.5 4.5a10 10 0 0 1 0 15"/>
+    </symbol>
+    <symbol id="mute" viewBox="0 0 24 24">
+      <path d="M11 4 5.5 9H2v6h3.5l5.5 5zM16 9l6 6m0-6-6 6"/>
+    </symbol>
+    <symbol id="reset" viewBox="0 0 24 24">
+      <path d="M3.5 10a8.6 8.6 0 1 1 1.3 7M3.5 4v6h6"/>
+    </symbol>
+    <symbol id="question" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.5"/><path d="M9.2 9a2.82 2.82 0 1 1 4.3 2.3c-1.2.7-1.5 1.1-1.5 2.2M12 17v.1" stroke-width="2.2"/>
+    </symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" stroke-width="2.5"/></symbol>
+    <symbol id="trophy" viewBox="0 0 24 24">
+      <path d="M6.5 3h11v5c0 4-2 7-5.5 7s-5.5-3-5.5-7zM6.5 5H2v1a6 6 0 0 0 5 6m10.5-7H22v1a6 6 0 0 1-5 6M12 15v4M7 21h10l-2-2H9z"/>
+    </symbol>
+    <symbol id="mouse" viewBox="0 0 24 24">
+      <rect x="4.8" y="1.8" width="14.4" height="20.4" rx="7.2"/>
+      <path d="M12 6v4" stroke-width="2.7"/>
+    </symbol>
+    <symbol id="flick" viewBox="0 0 24 24">
+      <circle cx="12" cy="19" r="3"/><path d="M12 13V2m-5 5 5-5 5 5M6 12V9m12 5v-4"/>
+    </symbol>
+    <symbol id="heading" viewBox="0 0 24 24">
+      <path d="M12 22V3m-7 7 7-7 7 7" stroke-width="2.6"/>
+    </symbol>
+    <symbol id="people" viewBox="0 0 24 24">
+      <circle cx="9" cy="8" r="3.6"/><path d="M2 20v-1c0-3 2.5-5 6-5h2c3.5 0 6 2 6 5v1m.5-15.5a3.6 3.6 0 0 1 0 7M18 14c2.3.6 4 2.3 4 5v1"/>
+    </symbol>
+    <symbol id="target" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>
+    </symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke-width="2.5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6" stroke-width="2.6"/></symbol>
+    <symbol id="dice" viewBox="0 0 24 24">
+      <g transform="rotate(-14 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/>
+        <path d="M8 8h.1M8 16h.1M12 12h.1M16 8h.1M16 16h.1" stroke-width="2.7"/>
+      </g>
+    </symbol>
+    <symbol id="treasure" viewBox="0 0 24 24">
+      <path d="M2 9 7 3h10l5 6-10 12L2 9Zm0 0h20M12 3 8 9l4 12 4-12-4-6Z"/>
+    </symbol>
+    <symbol id="mine" viewBox="0 0 24 24">
+      <path d="M10 7a7.5 7.5 0 1 0 7 7l2-2-6-6-2 1Z" fill="currentColor" stroke-width="1"/>
+      <path d="M15.5 8.5C19 5 14 4 18 2M20 5l2-1m-2 4 2 1M12 3l-1-2"/>
+      <path d="M6 14a4 4 0 0 1 3-3" stroke="#29160f"/>
+    </symbol>
+    <symbol id="hop" viewBox="0 0 24 24">
+      <circle cx="11" cy="13" r="9"/><circle cx="11" cy="13" r="4.6"/><path d="M11 13 21 3m-4 4V3l3-2v3h3l-2 3Z"/>
+    </symbol>
+    <symbol id="highlow" viewBox="0 0 24 24"><path d="M7 20V3L2 8m5-5 5 5m5-4v17l5-5m-5 5-5-5" stroke-width="2.4"/></symbol>
+    <symbol id="rings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+    <symbol id="near" viewBox="0 0 24 24">
+      <path d="M6 21V3c4-4 8 4 15 0v10c-7 4-11-4-15 0M2 21h9"/>
+    </symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 .9 7-5.9-3.4-6 3.4 1-7-5-5 7-1Z" fill="currentColor" stroke-width="1.2"/></symbol>
+  </svg>
+
+  <main class="game">
+    <header>
+      <h1>
+        <svg class="club-mark" viewBox="0 0 36 32" aria-hidden="true">
+          <g id="etch"><path d="M5 4 30 29M11 10 4 9 1 3l4 1-1-4 6 3 1 7Z"/><path d="m16 15 9 9" stroke-width="3.7"/></g>
+          <use href="#etch" transform="translate(36 0) scale(-1 1)"/>
+        </svg>
+        Darts Club
+      </h1>
+      <nav aria-label="ゲーム設定">
+        <button class="tool" id="party" aria-label="PARTY 9・お題シャッフル" aria-haspopup="dialog"><svg><use href="#dice"/></svg>PARTY 9</button>
+        <button class="tool" id="versus"><svg><use href="#people"/></svg><span>2人対戦</span></button>
+        <button class="tool" id="sound" aria-label="効果音" aria-pressed="true" title="効果音をオフ">
+          <svg><use href="#volume"/></svg>
+        </button>
+        <button class="tool" id="restart" aria-label="最初からやり直す" title="最初からやり直す">
+          <svg><use href="#reset"/></svg>
+        </button>
+        <button class="tool" id="help" aria-label="遊び方"><svg><use href="#question"/></svg><span>遊び方</span></button>
+      </nav>
+    </header>
+
+    <section class="scoreboard" aria-label="スコア">
+      <button id="mode" aria-label="モードと難易度を変更" aria-haspopup="dialog">
+        <span class="mode-label"><span id="mode-name">QUICK 9</span>
+          <span class="difficulty"><i aria-hidden="true"></i><span id="level-name">HARD</span></span>
+        </span>
+        <svg><use href="#down"/></svg>
+      </button>
+      <div class="score-group">
+        <div class="caption" id="score-label">SCORE</div>
+        <div id="score">0</div>
+      </div>
+      <div class="best" title="目標スコア">
+        <svg><use href="#target"/></svg><span>TARGET</span><strong id="record"></strong>
+      </div>
+    </section>
+
+    <section id="mission" hidden aria-label="今回のお題">
+      <div class="mission-mark"><svg><use href="#dice"/></svg></div>
+      <div><strong id="mission-name"></strong><span id="mission-rule"></span></div>
+      <b id="double" hidden>FINAL<em>×2</em></b>
+    </section>
+    <div id="board" role="button" tabindex="0" aria-label="ダーツボード" aria-describedby="keyboard-help">
+      <div class="face"></div>
+      <svg id="zones" viewBox="-214 -214 428 428" hidden aria-hidden="true"></svg>
+      <svg class="bed" viewBox="-214 -214 428 428" aria-hidden="true"><path id="bed-light"/></svg>
+      <div id="pins" aria-hidden="true"></div>
+      <div id="impact" hidden></div>
+      <div id="payout" aria-hidden="true" hidden></div>
+      <img id="ready" class="dart" src="assets/dart.webp" alt="" draggable="false">
+      <svg id="gesture" viewBox="-214 -214 428 428" hidden aria-hidden="true">
+        <g id="guide-line">
+          <circle r="7"/>
+          <path d="M0 -12V-102" stroke-dasharray="3 5"/>
+          <path d="M-6 -99 0 -106 6 -99"/>
+        </g>
+        <path id="flick-track"/>
+        <path id="flick-tip" d="M-6 -1 0 -9 6 -1 M0 -8V6"/>
+      </svg>
+    </div>
+
+    <section class="round-panel" aria-label="現在のラウンド">
+      <div class="round-group">
+        <div class="round-heading"><span id="round-name">ROUND</span> <strong id="round">1</strong><span id="round-limit">/ <b id="limit">3</b></span></div>
+        <div id="steps" aria-hidden="true"></div>
+      </div>
+      <div class="turn">
+        <ol id="throws">
+          <li><img src="assets/dart.webp" alt="1投目"><span></span><strong>–</strong></li>
+          <li><img src="assets/dart.webp" alt="2投目"><span></span><strong>–</strong></li>
+          <li><img src="assets/dart.webp" alt="3投目"><span></span><strong>–</strong></li>
+        </ol>
+        <div class="total"><span>TOTAL</span> <strong id="total">0</strong></div>
+      </div>
+    </section>
+
+    <div class="action">
+      <div id="hint"><svg><use href="#flick"/></svg><span></span><small id="feedback" hidden></small></div>
+      <div id="throw-tip">速いほど上へ、斜めに払うと左右へ</div>
+      <div id="reading" hidden>
+        <span class="power-label">POWER</span>
+        <strong id="power">–</strong>
+        <div id="gauge" aria-hidden="true"><i></i></div>
+        <span class="bearing"><svg><use href="#heading"/></svg><span id="angle">真上</span></span>
+      </div>
+      <button class="primary" id="advance" hidden><span></span><svg><use href="#arrow"/></svg></button>
+    </div>
+    <div class="sr" id="announcement" role="status" aria-atomic="true"></div>
+    <div class="sr" id="keyboard-help">左右の矢印で角度を決め、スペースを押して力をため、離すと投げます。真上にパワー50でブルです。</div>
+  </main>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+    <button class="close" aria-label="閉じる"><svg><use href="#close"/></svg></button>
+    <h2 id="guide-title">遊び方</h2>
+    <div class="guide-aim">
+      <div class="demo" aria-hidden="true"><i></i><b></b></div>
+      <p>盤面かダーツに触れて、<em>上にフリック。</em>マウスなら押したまま上に払い、動かしながら離します。</p>
+    </div>
+    <p class="fine">速いほど高く、斜めに払うとその方向に飛びます。<em>真上にパワー50でブル、パワー76で20のトリプル</em>が目安です。指を止めてから離すと取り消せます。</p>
+    <h3 id="rule-name"></h3>
+    <p id="rule-text"></p>
+    <h3 id="zone-title">得点の見方</h3>
+    <dl class="zones">
+      <div><dt><i></i>白と黒のエリア</dt><dd>数字どおり</dd></div>
+      <div><dt><i></i>外側の細いリング</dt><dd>2倍</dd></div>
+      <div><dt><i></i>内側の細いリング</dt><dd>3倍</dd></div>
+      <div><dt><i></i>中心の緑と赤</dt><dd>緑 25点 ／ 赤 50点</dd></div>
+    </dl>
+    <p class="keys">キーボードでは左右の矢印で角度を決め、スペースを押して力をためて離します。Shift と矢印で微調整、Esc で取り消せます。</p>
+    <button class="primary dismiss">ゲームに戻る</button>
+  </dialog>
+
+  <dialog id="modes" aria-labelledby="modes-title">
+    <button class="close" aria-label="閉じる"><svg><use href="#close"/></svg></button>
+    <h2 id="modes-title">難易度とモード</h2>
+    <div id="levels" role="group" aria-label="難易度">
+      <button data-level="normal"><b>NORMAL</b><span>感度 低</span></button>
+      <button data-level="hard"><b>HARD</b><span>感度 中</span></button>
+      <button data-level="expert"><b>EXPERT</b><span>感度 高</span></button>
+    </div>
+    <p class="fine">難しいほど速さや角度の差が大きく出ます。</p>
+    <div class="mode-heading"><h3>ゲームモード</h3>
+      <button id="party-mode"><svg><use href="#dice"/></svg>PARTY 9 <span>1〜4人</span></button>
+    </div>
+    <div id="options"></div>
+  </dialog>
+
+  <dialog id="party-setup" aria-labelledby="party-title">
+    <button class="close" aria-label="閉じる"><svg><use href="#close"/></svg></button>
+    <div class="party-art" aria-hidden="true">
+      <i class="mini-card" data-kind="mine"><svg><use href="#mine"/></svg></i>
+      <i class="mini-card" data-kind="treasure"><svg><use href="#treasure"/></svg></i>
+      <i class="mini-card" data-kind="hop"><svg><use href="#hop"/></svg></i>
+    </div>
+    <h2 id="party-title">PARTY <span>9</span></h2>
+    <p>6種類のお題から、毎回3つを抽選。<br>1人3投ずつ、<em>最終ラウンドは得点2倍！</em></p>
+    <div id="players" role="group" aria-label="プレイヤーの人数">
+      <button data-size="1">1人</button><button data-size="2">2人</button>
+      <button data-size="3">3人</button><button data-size="4">4人</button>
+    </div>
+    <p id="party-info" aria-live="polite"></p>
+    <button id="party-start" class="primary"><svg><use href="#dice"/></svg>シャッフルして開始</button>
+  </dialog>
+
+  <dialog id="handoff" aria-labelledby="handoff-title">
+    <div id="handoff-round" class="caption"></div>
+    <h2 id="handoff-title"></h2>
+    <div id="standings"></div>
+    <p id="handoff-next"></p>
+    <button id="pass" class="primary dismiss"><span></span><svg><use href="#arrow"/></svg></button>
+  </dialog>
+
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-info"></p>
+    <div class="choices">
+      <button class="secondary dismiss">キャンセル</button>
+      <button class="primary" id="start">やり直す</button>
+    </div>
+  </dialog>
+
+  <dialog id="result" aria-labelledby="result-title">
+    <button class="close" aria-label="閉じる"><svg><use href="#close"/></svg></button>
+    <div id="result-mode" class="caption"></div>
+    <h2 id="result-title"></h2>
+    <div id="result-figure"></div>
+    <p id="new-best"><svg><use href="#trophy"/></svg>自己ベスト更新！</p>
+    <div id="summary"></div>
+    <dl id="stats"></dl>
+    <div id="history" aria-label="ラウンド別の得点"></div>
+    <button class="primary" id="again"><svg><use href="#reset"/></svg>もう一度遊ぶ</button>
+    <button class="secondary" id="change">難易度・モードを変更</button>
+  </dialog>
+</body>
+</html>

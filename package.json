@@ -1,0 +1,13 @@
+{
+  "name": "darts-club",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "build": "node tools/pack.cjs",
+    "render:board": "node tools/render-board.cjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100"
+  }
+}
