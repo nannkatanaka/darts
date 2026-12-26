@@ -10,12 +10,22 @@ const DartEffects = (() => {
     ice:   ['#a0e4ff','#489cfc','#f6fcff'],
     plain: ['#f5e7ca','#bd814c','#fffaf2'],
   };
-  function cue({dart, card, award, total, count, bust, countdown, checkout}) {
+  function cue({dart, card, award, total, count, bust, countdown, checkout, clubMode}) {
     const {points, label} = dart;
     const gain = points > 0 ? (countdown ? '−' : '+') + points : String(points);
     const mark = (title, tone, tier, amount=gain, cheer=false) => ({title,tone,tier,amount,cheer});
     if (bust) return mark('BUST','red',2,'');
     if (checkout) return mark('GAME SHOT','gold',3,'0 LEFT',true);
+    if (clubMode) {
+      if (dart.finish) return mark(dart.finish==='shanghai'?'SHANGHAI':'CLOSED','gold',3,'GAME SHOT',true);
+      if (dart.halved) return mark('HALF IT','red',2,'× ½');
+      if (dart.closed) return mark('CLOSED','mint',2,points ? gain : label);
+      if (dart.marks) return mark('','ice',0,'+'+dart.marks+' MARK'+(dart.marks===1?'':'S'));
+      if (!points) return mark('','plain',0,label==='MISS'?'MISS':'0');
+      if (clubMode==='turf') return mark(dart.stolen ? 'STEAL' : 'CLAIM',dart.stolen?'ice':'gold',points,gain,points===3);
+      if (clubMode==='bull' && dart.streak>1) return mark('STREAK '+dart.streak,'gold',dart.streak>=3?3:2,gain,dart.streak%3===0);
+      if (clubMode==='cricket') return mark('SCORE','gold',2);
+    }
     if (award) {
       const headline = award === 'TON 80' ? '180' : award;
       const line = award === 'TON 80' ? 'MAXIMUM' : total + ' PTS';
@@ -32,6 +42,7 @@ const DartEffects = (() => {
       const [text, tone] = {
         treasure:['TREASURE','gold'], mine:['SAFE','mint'], hop:['BULL','ice'],
         rings:['CLEAR','mint'], highlow:[limit>0?'HIGH':'LOW','mint'], near:['NICE','gold'],
+        pins9:['STRIKE','gold'], relay:['LINK','mint'], mono:['MATCH','ice'], steps9:['LEVEL UP','gold'],
       }[card.kind];
       return mark(top ? text : '', tone, top ? 1 : 0);
     }

@@ -8,6 +8,7 @@ function throwAndRead(game, x, y) {
   const countdown = Darts.modes[game.mode].start > 0;
   return cue({
     dart, countdown, card: Darts.challenge(game), count: game.darts.length,
+    clubMode: game.club && game.mode,
     award: Darts.award(game), total: Darts.roundPoints(game), bust: game.bust,
     checkout: countdown && game.score === 0,
   });
@@ -20,6 +21,34 @@ test('basic hits, wire hits and bullseyes have distinct levels of feedback', () 
   ]) {
     const mark = throwAndRead(Darts.newGame('quick'),0,y);
     assert.deepEqual([mark.tier,mark.amount,mark.cheer],[tier,amount,cheer]);
+  }
+});
+
+test('challenge callouts respect the intended target, not the raw value', () => {
+  const bull=Darts.newGame('bull');
+  const miss=throwAndRead(bull,0,-102);
+  assert.deepEqual([miss.title,miss.amount,miss.cheer],['','0',false]);
+  assert.equal(throwAndRead(bull,0,0).title,'D-BULL');
+  const pair=throwAndRead(bull,0,11);
+  assert.deepEqual([pair.title,pair.amount],['STREAK 2','+2']);
+  const cricket=Darts.newGame('cricket',0,2);
+  const closed=throwAndRead(cricket,0,-102);
+  assert.equal(closed.title,'CLOSED');
+  assert.equal(throwAndRead(cricket,0,-102).amount,'+60');
+  const turf=Darts.newGame('turf',0,2);
+  assert.equal(throwAndRead(turf,0,-102).title,'CLAIM');
+  throwAndRead(turf,0,0);throwAndRead(turf,0,0);
+  Darts.nextRound(turf);
+  assert.equal(throwAndRead(turf,0,-102).title,'STEAL');
+});
+
+test('each new party challenge can show a hit and a perfect round',()=>{
+  for (const [kind,title] of [['pins9','STRIKE'],['relay','LINK'],['mono','MATCH'],['steps9','LEVEL UP']]) {
+    const card={kind,multiplier:2};
+    const dart={label:'SINGLE 1',points:6};
+    const mark=cue({dart,card,total:6,count:1});
+    assert.deepEqual([mark.title,mark.amount],[title,'+6']);
+    assert.equal(cue({dart,card,total:18,count:3}).title,'PERFECT');
   }
 });
 

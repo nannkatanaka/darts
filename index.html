@@ -4,17 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#161412">
-  <meta name="description" content="フリックの速さと方向で投げるダーツ。9投で遊べるQUICK 9、1〜4人で毎回違うお題に挑戦するPARTY 9、301と501を収録。">
+  <meta name="description" content="スマホをフリックして遊ぶダーツ。陣取り、クリケット、ハーフイット、上海、ブル狙いなど全11モード。1〜4人で遊べるPARTY 9は10種類のお題から選べます。">
   <title>DARTS CLUB | ダーツゲーム</title>
   <link rel="icon" href="assets/emblem.svg">
-  <link rel="stylesheet" href="style.css?v=3">
-  <script defer src="party.js"></script>
-  <script defer src="rules.js"></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script defer src="party.js?v=4"></script>
+  <script defer src="club.js?v=4"></script>
+  <script defer src="rules.js?v=4"></script>
   <script defer src="aim.js"></script>
   <script defer src="controls.js"></script>
-  <script defer src="effects.js?v=3"></script>
-  <script defer src="party-view.js?v=2"></script>
-  <script defer src="game.js?v=2"></script>
+  <script defer src="effects.js?v=4"></script>
+  <script defer src="party-view.js?v=4"></script>
+  <script defer src="club-view.js?v=4"></script>
+  <script defer src="game.js?v=4"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -75,17 +77,30 @@
       <path d="M6 21V3c4-4 8 4 15 0v10c-7 4-11-4-15 0M2 21h9"/>
     </symbol>
     <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 .9 7-5.9-3.4-6 3.4 1-7-5-5 7-1Z" fill="currentColor" stroke-width="1.2"/></symbol>
+    <symbol id="turf" viewBox="0 0 24 24"><path d="M3 20V8l5 5 4-9 4 9 5-5v12H3Zm1-4h16"/></symbol>
+    <symbol id="cricket" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5v19a9.5 9.5 0 0 0 0-19Z" fill="currentColor"/></symbol>
+    <symbol id="shanghai" viewBox="0 0 24 24"><path d="M12 22 3 5q9-5 18 0L12 22Zm-6-12q6-3 12 0M9 16q3-2 6 0"/></symbol>
+    <symbol id="bull" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+    <symbol id="pins9" viewBox="0 0 24 24"><path d="M9 5a3 3 0 1 1 6 0c0 4-1 5 .5 8 2 3 1 6-.8 8H9.3C7 18 7 16 8.5 13 10 10 9 9 9 5ZM9 9h6M5 6c-2 0-1 3-1 5s-4 6-1 9h2M19 6c2 0 1 3 1 5s4 6 1 9h-2"/></symbol>
+    <symbol id="skittle" viewBox="0 0 22 36">
+      <path d="M6 6a5 5 0 0 1 10 0c0 6-3 8 1 14q6 9-1 15H6q-7-6-1-15C9 14 6 12 6 6Z" fill="#fff3ce" stroke="#302316" stroke-width="1.6"/>
+      <path d="M7 11h8m-8 4h8" stroke="#b82c1e" stroke-width="2.5"/>
+    </symbol>
+    <symbol id="relay" viewBox="0 0 24 24"><path d="M8 5 1 12l7 7M16 5l7 7-7 7M2 12h20"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+    <symbol id="mono" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 3h9v9H3zM12 12h9v9h-9z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="steps9" viewBox="0 0 24 24"><path d="M2 20h6v-6h6V8h7M3 11l8-8m-7 0h7v7"/></symbol>
   </svg>
 
   <main class="game">
     <header>
-      <h1>
+      <h1><button id="games" aria-label="ゲーム一覧" aria-haspopup="dialog">
         <svg class="club-mark" viewBox="0 0 36 32" aria-hidden="true">
           <g id="etch"><path d="M5 4 30 29M11 10 4 9 1 3l4 1-1-4 6 3 1 7Z"/><path d="m16 15 9 9" stroke-width="3.7"/></g>
           <use href="#etch" transform="translate(36 0) scale(-1 1)"/>
         </svg>
-        Darts Club
-      </h1>
+        <span class="brand">Darts Club</span><span class="games-label">ゲーム一覧</span>
+      </button></h1>
       <nav aria-label="ゲーム設定">
         <button class="tool" id="party" aria-label="PARTY 9・お題シャッフル" aria-haspopup="dialog"><svg><use href="#dice"/></svg>PARTY 9</button>
         <button class="tool" id="versus"><svg><use href="#people"/></svg><span>2人対戦</span></button>
@@ -120,6 +135,7 @@
       <div class="mission-mark"><svg><use href="#dice"/></svg></div>
       <div><strong id="mission-name"></strong><span id="mission-rule"></span></div>
       <b id="double" hidden>FINAL<em>×2</em></b>
+      <div id="marks" hidden></div>
     </section>
     <div id="board" role="button" tabindex="0" aria-label="ダーツボード" aria-describedby="keyboard-help">
       <div id="target-face" aria-hidden="true">
@@ -197,17 +213,33 @@
 
   <dialog id="modes" aria-labelledby="modes-title">
     <button class="close" aria-label="閉じる"><svg><use href="#close"/></svg></button>
-    <h2 id="modes-title">難易度とモード</h2>
+    <h2 id="modes-title">ゲーム一覧</h2>
+    <button id="party-mode"><svg><use href="#dice"/></svg>PARTY 9 <span>10種のお題で遊ぶ</span><small>1〜4人</small></button>
+    <div class="playbook">
+      <section><h3>チャレンジ <small>1〜4人</small></h3><div id="challenges"></div></section>
+      <section><h3>定番ゲーム</h3><div id="options"></div></section>
+    </div>
+    <h3 class="level-heading">難易度 <small>高いほど指の動きに敏感になります</small></h3>
     <div id="levels" role="group" aria-label="難易度">
       <button data-level="normal"><b>NORMAL</b><span>感度 低</span></button>
       <button data-level="hard"><b>HARD</b><span>感度 中</span></button>
       <button data-level="expert"><b>EXPERT</b><span>感度 高</span></button>
     </div>
-    <p class="fine">難しいほど速さや角度の差が大きく出ます。</p>
-    <div class="mode-heading"><h3>ゲームモード</h3>
-      <button id="party-mode"><svg><use href="#dice"/></svg>PARTY 9 <span>1〜4人</span></button>
+  </dialog>
+
+  <dialog id="club-setup" aria-labelledby="club-title">
+    <button class="close" aria-label="閉じる"><svg><use href="#close"/></svg></button>
+    <div id="club-art" aria-hidden="true"><svg class="demo-zones" viewBox="-214 -214 428 428"></svg></div>
+    <div id="club-label" class="caption"></div>
+    <h2 id="club-title"></h2>
+    <p id="club-rule"></p>
+    <div id="club-players" role="group" aria-label="プレイヤーの人数">
+      <button data-count="1">1人</button><button data-count="2">2人</button>
+      <button data-count="3">3人</button><button data-count="4">4人</button>
     </div>
-    <div id="options"></div>
+    <p id="club-info" aria-live="polite"></p>
+    <button id="club-start" class="primary"></button>
+    <button class="back-to-games">ゲーム一覧に戻る</button>
   </dialog>
 
   <dialog id="party-setup" aria-labelledby="party-title">
@@ -218,13 +250,18 @@
       <i class="mini-card" data-kind="hop"><svg><use href="#hop"/></svg></i>
     </div>
     <h2 id="party-title">PARTY <span>9</span></h2>
-    <p>6種類のお題から、毎回3つを抽選。<br>1人3投ずつ、<em>最終ラウンドは得点2倍！</em></p>
+    <p id="party-rules">10種類のお題から、毎回3つを抽選。<br>1人3投ずつ、<em>最終ラウンドは得点2倍！</em></p>
+    <label class="pick-card">お題
+      <select id="card-select" aria-label="お題を選ぶ"><option value="">シャッフル</option></select>
+      <svg aria-hidden="true"><use href="#down"/></svg>
+    </label>
     <div id="players" role="group" aria-label="プレイヤーの人数">
       <button data-size="1">1人</button><button data-size="2">2人</button>
       <button data-size="3">3人</button><button data-size="4">4人</button>
     </div>
     <p id="party-info" aria-live="polite"></p>
     <button id="party-start" class="primary"><svg><use href="#dice"/></svg>シャッフルして開始</button>
+    <button class="back-to-games">ゲーム一覧に戻る</button>
   </dialog>
 
   <dialog id="handoff" aria-labelledby="handoff-title">
@@ -255,7 +292,7 @@
     <dl id="stats"></dl>
     <div id="history" aria-label="ラウンド別の得点"></div>
     <button class="primary" id="again"><svg><use href="#reset"/></svg>もう一度遊ぶ</button>
-    <button class="secondary" id="change">難易度・モードを変更</button>
+    <button class="secondary" id="change">ゲーム一覧・難易度</button>
   </dialog>
 </body>
 </html>

@@ -143,3 +143,69 @@ test('all party sizes and opening orders share a deal, reset per-player targets 
   }
   for(const size of [-2,0,5,2.5])assert.throws(()=>newGame('party',0,size),RangeError);
 });
+
+test('All ten challenges can be chosen directly, with the same final multiplier',()=>{
+  assert.equal(Object.keys(Party.names).length,10);
+  for(const name of Object.keys(Party.names)) {
+    const game=newGame('party',1,2,'',name);
+    assert.equal(game.fixed,name);
+    assert.deepEqual(game.cards.map(c=>c.kind),[name,name,name]);
+    assert.deepEqual(game.cards.map(c=>c.multiplier),[1,1,2]);
+    assert.notEqual(game.cards[0],game.cards[1]);
+  }
+  assert.throws(()=>Party.draw(Math.random,'','unknown'),RangeError);
+});
+
+test('Nine pins scores each skittle once and all rotations allow exactly nine',()=>{
+  for(let i=0;i<20;i++) {
+    const card=Party.draw(()=>i/20,'','pins9')[2];
+    const g=gameWith('pins9',card);
+    for(let j=0;j<9;j+=3) {
+      const triangle=card.pins.slice(j,j+3);
+      const xy=['x','y'].map(k=>triangle.reduce((n,p)=>n+p[k]/3,0));
+      assert.equal(toss(g,...xy),6);
+      assert.equal(Party.value(challenge(g),Darts.bedAt(...xy),...xy),0);
+    }
+    assert.equal(g.score,18);
+    assert.equal(challenge(g).taken.length,9);
+  }
+});
+
+test('Relay moves on success, wraps, excludes bull and keeps the last successful anchor',()=>{
+  const g=gameWith('relay');
+  assert.equal(fire(g,19).points,3);
+  assert.equal(fire(g,4).points,0);
+  assert.equal(challenge(g).anchor,19);
+  assert.equal(fire(g,0).points,3);
+  const other=gameWith('relay');
+  assert.equal(toss(other,0,0),0);
+  assert.equal(fire(other,1,165).points,3);
+  assert.equal(fire(other,19,102).points,2);
+});
+
+test('Mono alternates the original white and black singles, never a wire or bull',()=>{
+  const g=gameWith('mono',{white:true});
+  assert.equal(fire(g,1).points,3);
+  assert.equal(fire(g,18).points,3);
+  assert.equal(fire(g,19,102).points,0);
+  const h=gameWith('mono',{white:false});
+  assert.equal(fire(h,0,165).points,0);
+  assert.equal(toss(h,0,0),0);
+  assert.equal(fire(h,1).points,0);
+});
+
+test('Steps raises its floor only with a successful throw and respects all ceilings',()=>{
+  const g=gameWith('steps9');
+  assert.equal(fire(g,0).points,3);
+  assert.equal(fire(g,0,2).points,0);
+  assert.equal(challenge(g).floor,20);
+  assert.equal(fire(g,0,102).points,3);
+  const h=gameWith('steps9');
+  assert.equal(toss(h,0,12),0);
+  assert.equal(toss(h,0,12),3);
+  assert.equal(toss(h,0,0),3);
+  const k=gameWith('steps9');
+  assert.deepEqual([130,165,102].map(r=>fire(k,0,r).points),[3,3,3]);
+  assert.equal(challenge(k).floor,40);
+  assert.equal(challenge(k).ceiling,60);
+});

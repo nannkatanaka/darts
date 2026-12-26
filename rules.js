@@ -3,6 +3,7 @@ const Darts = (() => {
   'use strict';
 
   const party = typeof module === 'object' ? require('./party.js') : Party;
+  const club = typeof module === 'object' ? require('./club.js') : Club;
   const board = {
     edge: 214,
     double: [160, 170],
@@ -12,6 +13,7 @@ const Darts = (() => {
   };
 
   const modes = {
+    ...club.modes,
     quick: { name: 'QUICK 9', start: 0, rounds: 3, goals: { normal: 250, hard: 300, expert: 360 } },
     party: { name: 'PARTY 9', start: 0, rounds: 3, goals: party.goals },
     duel: { name: 'VS 9', start: 0, rounds: 3 },
@@ -24,16 +26,16 @@ const Darts = (() => {
   function bedAt(x, y) {
     const r = Math.hypot(x, y);
     if (r > board.double[1]) return { label: 'MISS', points: 0 };
-    if (r <= board.bull[0]) return { label: 'D-BULL', points: 50, radii: [0, board.bull[0]] };
-    if (r <= board.bull[1]) return { label: 'BULL', points: 25, radii: board.bull };
+    if (r <= board.bull[0]) return { label: 'D-BULL', points: 50, number: 25, mult: 2, radii: [0, board.bull[0]] };
+    if (r <= board.bull[1]) return { label: 'BULL', points: 25, number: 25, mult: 1, radii: board.bull };
 
     // Zero is twelve o'clock. Each 18° sector straddles its number.
     const index = Math.round(Math.atan2(x, -y) * 10 / Math.PI);
     const n = board.numbers[(index + 20) % 20];
-    if (r >= board.double[0]) return { label: 'DOUBLE ' + n, points: 2 * n, index, radii: board.double };
-    if (r >= board.triple[0] && r <= board.triple[1]) return { label: 'TRIPLE ' + n, points: 3 * n, index, radii: board.triple };
+    if (r >= board.double[0]) return { label: 'DOUBLE ' + n, points: 2 * n, number: n, mult: 2, index, radii: board.double };
+    if (r >= board.triple[0] && r <= board.triple[1]) return { label: 'TRIPLE ' + n, points: 3 * n, number: n, mult: 3, index, radii: board.triple };
     const radii = r < board.triple[0] ? [board.bull[1], board.triple[0]] : [board.triple[1], board.double[0]];
-    return { label: 'SINGLE ' + n, points: n, index, radii };
+    return { label: 'SINGLE ' + n, points: n, number: n, mult: 1, index, radii };
   }
 
   function scoreAt(x, y) {
@@ -47,13 +49,15 @@ const Darts = (() => {
     return singleDartScores.find(score => score >= points);
   }
 
-  function newGame(mode = 'count', opener = 0, players = 1, previous = '') {
-    const size = mode === 'party' ? players : mode === 'duel' ? 2 : 1;
+  function newGame(mode = 'count', opener = 0, players = 1, previous = '', fixed = '') {
+    const size = mode === 'party' || Object.hasOwn(club.modes,mode) ? players : mode === 'duel' ? 2 : 1;
     if (!Number.isInteger(size) || size < 1 || size > 4) throw new RangeError('Choose 1–4 players');
     const scores = Array(size).fill(modes[mode].start);
     return {
       mode, scores, player: opener % size,
-      cards: mode === 'party' ? party.draw(Math.random, previous) : null,
+      club: club.create(mode,size),
+      cards: mode === 'party' ? party.draw(Math.random, previous, fixed) : null,
+      fixed: mode === 'party' ? fixed : '',
       rounds: [], darts: [], bust: false, finished: false,
       get score() { return this.scores[this.player]; },
     };
@@ -83,11 +87,12 @@ const Darts = (() => {
   function throwDart(game, x, y) {
     if (roundOver(game)) return;
     const { mode, player, scores } = game;
-    const dart = game.cards ? party.hit(challenge(game),bedAt(x,y),x,y) : { x, y, ...scoreAt(x, y) };
+    const bed = bedAt(x,y);
+    const dart = game.club ? club.hit(game, bed, x, y) :
+      game.cards ? party.hit(challenge(game),bed,x,y) : {x,y,label:bed.label,points:bed.points};
     game.darts.push(dart);
-    if (modes[mode].start === 0) {
-      scores[player] += dart.points;
-    } else {
+    if (!game.club && modes[mode].start === 0) scores[player] += dart.points;
+    if (modes[mode].start !== 0) {
       scores[player] -= dart.points;
       if (game.score < 0) {
         // A bust cancels every dart in this turn.
@@ -97,7 +102,7 @@ const Darts = (() => {
         game.finished = true;
       }
     }
-    if (roundOver(game) && roundNumber(game) >= modes[mode].rounds) {
+    if (!game.finished && roundOver(game) && roundNumber(game) >= modes[mode].rounds) {
       // In a tie, both players get another dart, even if the first player scores.
       const evenTurns = (game.rounds.length + 1) % scores.length === 0;
       game.finished = evenTurns && (mode !== 'duel' || scores[0] !== scores[1]);
@@ -132,7 +137,7 @@ const Darts = (() => {
   }
 
   function award(game) {
-    if (game.cards || game.darts.length !== 3 || game.bust) return '';
+    if (game.cards || game.club || game.darts.length !== 3 || game.bust) return '';
     const points = roundPoints(game);
     if (points === 180) return 'TON 80';
     if (game.darts.every(d => d.label === 'D-BULL')) return 'THREE IN THE BLACK';

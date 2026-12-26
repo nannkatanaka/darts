@@ -2,6 +2,18 @@ const PartyView = (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const brief = {
+    treasure:'金色の扇を集めよう。宝石の列が最高点。',
+    mine:'広がる地雷を避けて3投を投げ切ろう。',
+    hop:'投げるたびに移る小さな的を狙おう。',
+    highlow:'高い点と低い点を交互に狙おう。',
+    rings:'内・中・外の輪に1本ずつ当てよう。',
+    near:'3投の合計を指定の点数に近づけよう。',
+    pins9:'3本の真ん中を狙って一気に倒そう。',
+    relay:'前に当てた数字の隣へつなごう。',
+    mono:'白と黒のシングルを交互に狙おう。',
+    steps9:'上限を守りつつ前の得点を超えよう。',
+  };
   const use = kind => `<svg aria-hidden="true"><use href="#${kind}"/></svg>`;
   const at = (r, i) => {
     const a = Math.PI*i/10;
@@ -53,6 +65,31 @@ const PartyView = (() => {
           rule: `内・中・外の輪に1本ずつ　各${3*m}点`,
           tip: `まだ光っている輪を狙おう　残り${3-s.taken.length}つ`,
           help: '内・中・外の3つの輪に1本ずつ当てます。どの順番でも1つにつき3点。同じ輪に2本目が刺さっても加点されません。',
+        };
+      case 'pins9':
+        return {
+          rule: `ピンを倒そう　1本${m}点・残り${9-s.taken.length}本`,
+          tip: '3本の真ん中を狙うと一気に倒せる',
+          help: '着弾の周りにあるピンをまとめて倒します。1本1点、1投で最大3点。倒れたピンは消えます。3本の中心が狙い目です。',
+        };
+      case 'mono':
+        return {
+          rule: `${s.whiteNow?'白':'黒'}のシングルに当てると${3*m}点`,
+          tip: '白と黒が1投ごとに交代　細いリングは無効',
+          help: '指定された色のシングルに当てると3点。数字の大きさは関係ありません。投げるたびに色が入れ替わり、ダブル・トリプル・ブルは0点です。',
+        };
+      case 'steps9':
+        return {
+          rule: `${s.floor+1}〜${s.ceiling}点のエリアで${3*m}点`,
+          tip: '前に成功した点を超えよう　上限は20・40・60点',
+          help: '最初は1〜20点。次からは直前に成功した点より高い得点を狙います。上限は順に20・40・60点。成功ごとに3点で、失敗しても下限は変わりません。',
+        };
+      case 'relay':
+        return {
+          rule: s.anchor==null ? `好きな数字からスタート　${3*m}点` :
+            `${Darts.board.numbers[s.anchor]}の隣で${3*m}点、2つ隣で${2*m}点`,
+          tip: s.anchor==null ? 'ブル以外の数字を選ぼう' : '金色が真隣　当てた数字からまた隣へ',
+          help: 'ブル以外の数字に当てて3点。以降は最後に成功した数字の左右どちらかの隣で3点、2つ隣で2点です。外しても起点は変わりません。',
         };
       case 'near': {
         const gap = s.goal-s.raw;
@@ -114,7 +151,42 @@ const PartyView = (() => {
           parts.push(`<use class="tick" href="#check" x="-10" y="${-mid-10}" width="20" height="20"/>`);
         }
       });
-    } else if (s.kind === 'highlow' || s.shot === 2) {
+    } else if (s.kind === 'pins9') {
+      dim();
+      for (let j=0; j<9; j+=3) {
+        const group=s.pins.slice(j,j+3);
+        const cx=group.reduce((n,p)=>n+p.x/3,0), cy=group.reduce((n,p)=>n+p.y/3,0);
+        if (group.some((_,i)=>!s.taken.includes(j+i))) {
+          parts.push(`<circle class="pin-group" cx="${cx}" cy="${cy}" r="${Party.reach}"/>`);
+        }
+      }
+      s.pins.forEach(({x,y},i)=>{
+        parts.push(s.taken.includes(i) ? `<circle class="pin-hole" cx="${x}" cy="${y}" r="6"/>` :
+          `<use href="#skittle" x="${x-11}" y="${y-18}" width="22" height="36"/>`);
+      });
+    } else if (s.kind === 'relay') {
+      if (s.anchor == null) {
+        band('spent',0,bull[1]);
+      } else {
+        dim();
+        for (const side of [-1,1]) {
+          band('jackpot',bull[1],radius,s.anchor+side);
+          band('qualify',bull[1],radius,s.anchor+side*2);
+        }
+        mark('gem','relay',s.anchor);
+      }
+    } else if (s.kind === 'mono') {
+      const shade = [];
+      for (let i=0;i<20;i++) {
+        if ((i%2===1)===s.whiteNow) {
+          for (const [a,b] of [[bull[1],triple[0]],[triple[1],double[0]]]) {
+            shade.push(arc(a,b,i));
+          }
+        }
+      }
+      parts.push(`<path class="mono-shade" d="${arc(0,radius)}${shade.join('')}"/>`);
+      parts.push(`<path class="mono-edge" d="${shade.join('')}"/>`);
+    } else if (s.kind === 'highlow' || s.kind==='steps9' || s.shot === 2) {
       dim();
       // For a finish show every eligible double, triple and bull, including
       // duplicate routes to the same number.
@@ -136,6 +208,30 @@ const PartyView = (() => {
     layer.dataset.kind = s.kind;
   }
 
+  // Give each knocked-down pin a short impulse away from the actual hit.
+  function scatter(pins,dart) {
+    const layer=$('zones');
+    for (const id of dart?.taken ?? []) {
+      const {x,y}=pins[id];
+      const angle=Math.atan2(y-dart.y,x-dart.x);
+      const dx=52*Math.cos(angle), dy=46*Math.sin(angle);
+      const spin=dx<0?-145:145;
+      const pin=document.createElementNS(layer.namespaceURI,'use');
+      pin.setAttribute('href','#skittle');
+      for (const [key,v] of Object.entries({x:x-11,y:y-18,width:22,height:36})) pin.setAttribute(key,v);
+      pin.style.transformOrigin=x+'px '+y+'px';
+      layer.appendChild(pin);
+      const flight=pin.animate(Array.from({length:9},(_,i)=>{
+        const t=i/8;
+        return {
+          transform:`translate(${dx*t}px,${(dy-48)*t+76*t*t}px) rotate(${spin*t}deg)`,
+          opacity:Math.min(1,(1-t)*2),
+        };
+      }),{duration:360});
+      flight.onfinish=()=>pin.remove();
+    }
+  }
+
   function update(game, deal = false) {
     const s = Darts.challenge(game);
     const mission = $('mission');
@@ -149,7 +245,8 @@ const PartyView = (() => {
     $('mission-rule').textContent = copy.rule;
     $('double').hidden = s.multiplier === 1;
     // Keep the final target in place while the last dart is being shown.
-    if (game.darts.length < 3) lightBoard(s);
+    if (game.darts.length < 3 || s.kind==='pins9') lightBoard(s);
+    if (s.kind==='pins9' && !reduced.matches) scatter(s.pins,game.darts.at(-1));
     if (deal && !reduced.matches) {
       mission.querySelector('.mission-mark').animate([
         {transform:'perspective(170px) rotateY(155deg)', opacity:.2},
@@ -165,6 +262,7 @@ const PartyView = (() => {
     const setup = s.kind === 'near' && game.darts.length < 3;
     const value = (dart.points > 0 ? '+' : '') + dart.points;
     if (dart.mine) return '地雷！　ラウンド0点';
+    if (s.kind === 'pins9') return `${dart.taken?.length ?? 0}本倒した　${value}`;
     if (s.kind === 'near') {
       const gap = Math.abs(s.goal-s.raw);
       if (setup) return `${dart.label}　合計 ${s.raw}`;
@@ -203,7 +301,7 @@ const PartyView = (() => {
     $('handoff-title').textContent = `${game.player+1}P　${Darts.challenge(game).name}　+${Darts.roundPoints(game)}`;
     $('standings').innerHTML = table(game);
     $('handoff-next').textContent = newRound ?
-      (round === 2 ? '次は最終ラウンド。得点2倍！' : '次のお題に進みます') :
+      (round === 2 ? '次は最終ラウンド。得点2倍！' : game.fixed ? '次は第2ラウンドです' : '次のお題に進みます') :
       `${next}P に端末を渡してください`;
     $('pass').querySelector('span').textContent = `${next}P の番を始める`;
   }
@@ -227,5 +325,5 @@ const PartyView = (() => {
         ${solo ? `<b>+${turns[i].points}</b>` : ''}</div>`).join('');
   }
 
-  return {arc, info, update, payout, handoff, result};
+  return {arc, brief, info, update, payout, handoff, result};
 })();

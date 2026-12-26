@@ -43,6 +43,7 @@
   let opener = 0;
   const savedSize = read('party-size', 1);
   let partySize = [1,2,3,4].includes(savedSize) ? savedSize : 1;
+  let clubSize = 1;
   let firstCard = '';
   let newBest = false;
   let flightFrame, feedbackTimer;
@@ -148,7 +149,7 @@
     sound('noise', 3700, 650, wood ? .21 : .47, .082);
     sound('sine', 182, 62, wood ? .12 : .32, .16);
     if (!event.tier) return;
-    if (event.title === 'BOOM!' || event.title === 'BUST') {
+    if (['BOOM!','BUST','HALF IT'].includes(event.title)) {
       sound('noise',750,60,.64,.35);
       sound('sine',125,32,.32,.39);
     } else {
@@ -190,6 +191,9 @@
   const countUp = () => Darts.modes[game.mode].start === 0;
   const versus = () => game.mode === 'duel';
   const party = () => game.mode === 'party';
+  const challengeMode = () => !!game.club;
+  const guided = () => party() || challengeMode();
+  const recordName = () => game.fixed ? 'party.'+game.fixed : game.mode;
   const multiplayer = () => game.scores.length > 1;
   const playerName = () => (game.player + 1) + 'P';
   const hasStarted = () => flying || game.rounds.length > 0 || game.darts.length > 0;
@@ -234,6 +238,9 @@
 
   function instructions() {
     if (game.finished) return showResultButton();
+    if (challengeMode()) {
+      return message(game.mode,(multiplayer()?playerName()+'　':'')+ClubView.info(game).tip);
+    }
     if (party()) {
       const state = Darts.challenge(game);
       const turn = multiplayer() ? playerName() + '　' : '';
@@ -257,12 +264,13 @@
   function updateScoreboard() {
     const mode = Darts.modes[game.mode];
     const round = Darts.roundNumber(game);
-    const best = records[game.mode];
+    const best = records[recordName()];
     const extra = Darts.isTiebreak(game);
     const card = Darts.challenge(game);
     const near = card?.kind === 'near';
     document.body.classList.toggle('player-two', multiplayer() && game.player === 1);
-    document.body.classList.toggle('in-party', party());
+    document.body.classList.toggle('in-party', guided());
+    document.body.dataset.mode = game.mode;
     document.body.dataset.player = game.player + 1;
     $('party').setAttribute('aria-pressed', party());
     $('versus').title = versus() ? '1人で遊ぶ' : '2人対戦';
@@ -273,12 +281,13 @@
     document.body.dataset.level = level;
     $('level-name').textContent = level.toUpperCase();
     $('mode').setAttribute('aria-label', mode.name + '・' + level.toUpperCase() + '・難易度とモードを変更');
-    $('score-label').textContent = multiplayer() ? 'PLAYER ' + (game.player+1) : countUp() ? 'SCORE' : 'LEFT';
+    $('score-label').textContent = multiplayer() ? 'PLAYER ' + (game.player+1) :
+      game.mode==='cricket'?'MARKS':game.mode==='turf'?'AREA':countUp()?'SCORE':'LEFT';
     effects.score(game.score, game.darts.length > 0);
-    if (party() && multiplayer()) {
+    if (guided() && multiplayer()) {
       recordLine('trophy','TOP',Math.max(...game.scores),'現在の最高点');
-    } else if (party() && best == null) {
-      recordLine('target','TARGET', Party.goals[level], '9投の目標点');
+    } else if (guided() && best == null) {
+      recordLine('target','TARGET', mode.goals[level], '今回の目標');
     } else if (versus()) {
       recordLine('people', (2 - game.player) + 'P', game.scores[1 - game.player], '相手の得点');
     } else if (game.mode === 'quick' && best == null) {
@@ -301,27 +310,33 @@
       const dart = game.darts[index];
       row.classList.toggle('scored', !!dart);
       row.classList.toggle('unused', extra && index > 0);
-      row.classList.toggle('big-hit', !!dart && (party() ? dart.points > 0 : dart.label.endsWith('BULL') || dart.label.startsWith('TRIPLE')));
-      row.classList.toggle('exploded', !!dart?.mine);
+      row.classList.toggle('big-hit', !!dart && (guided() ? dart.points > 0 || !!dart.marks : dart.label.endsWith('BULL') || dart.label.startsWith('TRIPLE')));
+      row.classList.toggle('exploded', !!(dart?.mine || dart?.halved));
       row.querySelector('span').textContent = dart?.label ?? '';
-      row.querySelector('strong').textContent = (near ? dart?.raw : dart?.points) ?? '–';
+      row.querySelector('strong').textContent = dart?.halved?'÷2':
+        (dart?.marks && !dart.points ? dart.marks+'M' : near ? dart?.raw : dart?.points) ?? '–';
     });
     $('total').previousElementSibling.textContent = near ? '合計' : 'TOTAL';
     $('total').textContent = game.bust ? 'BUST' : near ? card.raw : Darts.roundPoints(game);
-    PartyView.update(game, !game.darts.length);
+    if (challengeMode()) ClubView.update(game, !game.darts.length);
+    else {
+      $('marks').hidden=true;
+      PartyView.update(game, !game.darts.length);
+    }
     board.classList.toggle('locked', Darts.roundOver(game));
     board.setAttribute('aria-label', game.finished ? '結果を見る' :
+      challengeMode() ? ClubView.info(game).name+'、'+ClubView.info(game).rule :
       card ? card.name + '、' + PartyView.info(card).rule : 'ダーツボード');
   }
 
   function updateBest() {
     if (multiplayer()) return;
-    const best = records[game.mode];
+    const best = records[recordName()];
     const candidate = countUp() ? game.score : Darts.stats(game).count;
     const success = countUp() || game.score === 0;
     newBest = success && candidate > 0 && (best == null || (countUp() ? candidate > best : candidate < best));
     if (newBest) {
-      records[game.mode] = candidate;
+      records[recordName()] = candidate;
       write(recordKey(level), records);
     }
   }
@@ -342,8 +357,8 @@
   function startTurn(initial = false) {
     clearTimeout(feedbackTimer);
     controls.clear();
-    if (multiplayer() || !game.rounds.length || party()) lastShot = null;
-    $('throw-tip').textContent = party() ? '盤面かダーツを上にフリック' : '速いほど上へ、斜めに払うと左右へ';
+    if (multiplayer() || !game.rounds.length || guided()) lastShot = null;
+    $('throw-tip').textContent = guided() ? '盤面かダーツを上にフリック' : '速いほど上へ、斜めに払うと左右へ';
     reading(lastShot);
     $('pins').replaceChildren();
     effects.clear();
@@ -354,12 +369,12 @@
     const round = Darts.roundNumber(game);
     instructions();
     announce(versus() ? pace() : (multiplayer() ? playerName() + '、' : '') +
-      'ラウンド' + round + '、' + game.score + '点' + (party() ? '。' + board.getAttribute('aria-label') : ''));
+      'ラウンド' + round + '、' + game.score + ClubView.unit(game.mode,!multiplayer()) + (guided() ? '。' + board.getAttribute('aria-label') : ''));
   }
 
   // Leave the last throw visible while help or settings cover the board.
   function progress() {
-    if (party() && isDialogOpen()) {
+    if (guided() && isDialogOpen()) {
       const pending = game;
       isDialogOpen().addEventListener('close', () => {
         if (pending === game && Darts.roundOver(game)) progress();
@@ -367,8 +382,8 @@
       return;
     }
     if (game.finished) return openResult();
-    const pass = party() && multiplayer();
-    if (pass) PartyView.handoff(game);
+    const pass = guided() && multiplayer();
+    if (pass) (party()?PartyView:ClubView).handoff(game);
     Darts.nextRound(game);
     startTurn();
     if (pass) showDialog('handoff');
@@ -473,25 +488,26 @@
     const award = Darts.award(game);
     const cue = DartEffects.cue({
       dart, award, count:game.darts.length, card:Darts.challenge(game),
+      clubMode:challengeMode() && game.mode,
       total:Darts.roundPoints(game), bust:game.bust, countdown:!countUp(),
       checkout:!countUp() && game.score === 0,
     });
     effects.impact(hit, cue);
-    if (!party()) lightBed(x,y);
+    if (!party() && (!challengeMode() || dart.points>0 || dart.marks)) lightBed(x,y);
     soundOfHit(cue,hit);
-    const report = party() ? PartyView.payout(game, dart) :
+    const report = challengeMode() ? ClubView.payout(game,dart) : party() ? PartyView.payout(game, dart) :
       game.bust ? 'BUST' : award ? award + '　' + Darts.roundPoints(game) : summary;
-    const feedback = award || game.bust || (party() && dart.raw) ? '' : releaseFeedback(hit, dart);
+    const feedback = award || game.bust || (guided() && (dart.raw || dart.halved)) ? '' : releaseFeedback(hit, dart);
     message(award ? 'trophy' : dart.mine ? 'mine' : 'target', report, true, feedback);
     announce((game.bust ? 'バースト。ラウンド開始時の点数に戻ります。' : report + '。') +
-      (countUp() ? '合計' : '残り') + game.score + '点');
+      (countUp() ? '合計' : '残り') + game.score + ClubView.unit(game.mode,!multiplayer()));
     if (Darts.roundOver(game)) {
-      feedbackTimer = setTimeout(progress, award || game.bust ? 1350 : party() ? 1150 : 920);
+      feedbackTimer = setTimeout(progress, award || game.bust || dart.finish || dart.halved ? 1350 : guided() ? 1150 : 920);
     } else {
       positionReady();
       ready.classList.add('enter');
       ready.hidden = false;
-      feedbackTimer = setTimeout(instructions, finalDart() ? 650 : party() ? 800 : 1100);
+      feedbackTimer = setTimeout(instructions, finalDart() ? 650 : guided() ? 800 : 1100);
     }
   }
 
@@ -544,7 +560,7 @@
       unlockAudio();
       clearTimeout(feedbackTimer);
       ready.classList.remove('enter');
-      if (finalDart() || party()) return instructions();
+      if (finalDart() || guided()) return instructions();
       message('flick',type === 'keyboard' ? 'スペースを離すと投げます' : '真上にパワー50でブル');
     },
     fire: launch,
@@ -576,7 +592,7 @@
     });
   });
 
-  function restart(mode, rematch = false, nextLevel = level, size = partySize) {
+  function restart(mode, rematch = false, nextLevel = level, size = game.scores.length, fixed = game.fixed) {
     isDialogOpen()?.close();
     cancelAnimationFrame(flightFrame);
     crowd?.stop();
@@ -589,7 +605,8 @@
       quickGoal = goals[level];
     }
     opener = rematch ? (opener + 1) % game.scores.length : 0;
-    game = Darts.newGame(mode, opener, size, firstCard);
+    game = Darts.newGame(mode, opener, size, firstCard, fixed);
+    if (challengeMode()) clubSize=size;
     if (party()) {
       partySize = size;
       firstCard = game.cards[0].kind;
@@ -600,19 +617,21 @@
     startTurn();
   }
 
-  function confirmGame(mode, nextLevel = level, size = partySize) {
+  function confirmGame(mode, nextLevel = level, size = game.scores.length, fixed = game.fixed) {
     const difficulty = nextLevel !== level;
-    const change = game.mode !== mode || difficulty || (mode === 'party' && game.scores.length !== size);
-    if (game.finished || ((change || mode === 'party') && !hasStarted())) {
-      restart(mode, false, nextLevel, size);
+    const group = mode==='party'||Object.hasOwn(Club.modes,mode);
+    const change = game.mode !== mode || difficulty || (group && game.scores.length !== size) || fixed!==game.fixed;
+    if (game.finished || ((change || group) && !hasStarted())) {
+      restart(mode, false, nextLevel, size, fixed);
       return;
     }
     $('confirm-title').textContent = difficulty ? '難易度を変更しますか？' : change ? 'ゲームを切り替えますか？' : '最初からやり直しますか？';
     const name = (mode === 'duel' ? '2人対戦' : Darts.modes[mode].name) +
-      (mode === 'party' ? '・' + size + '人' : '') + '（' + nextLevel.toUpperCase() + '）';
+      (mode==='party' && fixed ? '・'+Party.names[fixed] : '') +
+      (group ? '・' + size + '人' : '') + '（' + nextLevel.toUpperCase() + '）';
     $('confirm-info').textContent = '今のゲームを終了し、' + name + ' を最初から始めます。自己ベストは残ります。';
     $('start').textContent = change ? '切り替える' : 'やり直す';
-    $('start').onclick = () => restart(mode, false, nextLevel, size);
+    $('start').onclick = () => restart(mode, false, nextLevel, size, fixed);
     showDialog('confirm');
   }
 
@@ -620,8 +639,9 @@
     get quick() { return '3ラウンド、9投の合計点で勝負。' + quickGoal + '点に届いたら、次は自己ベストに挑戦しましょう。'; },
     get party() {
       const s = Darts.challenge(game);
-      return (multiplayer() ? '全員が同じお題に3投ずつ挑戦。合計点が高い人の勝ち。同点なら同順位です。' :
-        '3つのお題に3投ずつ挑戦。' + Party.goals[level] + '点以上でクリアです。') +
+      return (game.fixed ? '同じお題で3ラウンド、各3投です。' : '3つのお題に3投ずつ挑戦。') +
+        (multiplayer() ? '合計点が高い人の勝ち。同点なら同順位です。' :
+        Party.goals[level] + '点以上でクリアです。') +
         '今回のお題は「' + s.name + '」。' + PartyView.info(s).help +
         (s.multiplier === 2 ? '今は最終ラウンドなので、ここに書いた獲得点が2倍になります。' : '最終ラウンドは獲得点が2倍です。');
     },
@@ -631,8 +651,23 @@
 
   $('restart').onclick = () => confirmGame(game.mode);
   $('versus').onclick = () => confirmGame(versus() ? 'quick' : 'duel');
-  function setupParty() {
+  for (const [kind,name] of Object.entries(Party.names)) {
+    $('card-select').add(new Option(name,kind));
+  }
+  function setupParty(card = game.fixed) {
     let size = partySize;
+    const picker=$('card-select');
+    picker.value=Object.hasOwn(Party.names,card) ? card : '';
+    function showCard() {
+      const kind=picker.value;
+      const icons=kind?[kind,kind,kind]:['mine','treasure','hop'];
+      document.querySelectorAll('.mini-card use').forEach((el,i)=>el.setAttribute('href','#'+icons[i]));
+      $('party-rules').innerHTML=(kind ? PartyView.brief[kind] : Object.keys(Party.names).length+'種類のお題から、毎回3つを抽選。')+
+        '<br>3投 × 3ラウンド、<em>最後は得点2倍！</em>';
+      $('party-start').innerHTML=ClubView.icon(kind||'dice')+(kind?'このお題で開始':'シャッフルして開始');
+    }
+    picker.onchange=showCard;
+    showCard();
     function select(n) {
       size = n;
       for (const b of $('players').children) b.setAttribute('aria-pressed', Number(b.dataset.size) === n);
@@ -641,15 +676,35 @@
     }
     for (const b of $('players').children) b.onclick = () => select(Number(b.dataset.size));
     select(size);
-    $('party-start').onclick = () => confirmGame('party', level, size);
+    $('party-start').onclick = () => confirmGame('party', level, size, picker.value);
     showDialog('party-setup');
   }
-  $('party').onclick = $('party-mode').onclick = setupParty;
+  $('party').onclick = $('party-mode').onclick = () => setupParty();
+  function setupClub(mode) {
+    let size=clubSize;
+    const {name,rounds,goals}=Club.modes[mode];
+    $('club-art').querySelector('svg').innerHTML=ClubView.preview(mode);
+    $('club-label').textContent=name+'　/　'+rounds+' ROUNDS';
+    $('club-title').textContent=ClubView.names[mode];
+    function select(n) {
+      size=n;
+      for(const b of $('club-players').children) b.setAttribute('aria-pressed',Number(b.dataset.count)===n);
+      $('club-rule').textContent=ClubView.rule(mode,size===1);
+      $('club-info').textContent=size===1 ?
+        level.toUpperCase()+'　目標 '+goals[level]+ClubView.unit(mode)+(records[mode]?'　BEST '+records[mode]:'') :
+        'スマホ1台で3投ずつ交代。再戦すると先攻も交代。';
+      $('club-start').textContent=size+'人で始める';
+    }
+    for(const b of $('club-players').children) b.onclick=()=>select(Number(b.dataset.count));
+    select(size);
+    $('club-start').onclick=()=>confirmGame(mode,level,size,'');
+    showDialog('club-setup');
+  }
   $('help').onclick = () => {
     const {name, start, rounds} = Darts.modes[game.mode];
     $('rule-name').textContent = name + ' のルール';
-    $('zone-title').textContent = party() ? 'ハイ＆ローとニアピンの得点計算' : '得点の見方';
-    $('rule-text').textContent = descriptions[game.mode] ||
+    $('zone-title').textContent = guided() ? '通常の得点とエリア' : '得点の見方';
+    $('rule-text').textContent = challengeMode() ? ClubView.rule(game.mode,!multiplayer()) : descriptions[game.mode] ||
       '1ラウンド3投。' + rounds + 'ラウンド以内に' + start + '点をぴったり0にします。0点を下回るとバーストになり、そのラウンドの得点は無効です。投数が少ないほど好記録です。';
     showDialog('guide');
   };
@@ -663,19 +718,24 @@
     for (const button of $('levels').children) {
       const name = button.dataset.level;
       button.setAttribute('aria-pressed', name === level);
-      const score = bests[name][game.mode];
+      const score = bests[name][recordName()];
       const note = button.querySelector('small') ?? document.createElement('small');
       note.textContent = score ? 'BEST ' + score + (countUp() ? '' : ' 投') :
-        game.mode === 'quick' ? '目標 ' + goals[name] + '点' : party() ? '目標 ' + Party.goals[name] + '点' : '';
+        Darts.modes[game.mode].goals ? '目標 '+Darts.modes[game.mode].goals[name]+ClubView.unit(game.mode) : '';
       note.hidden = !note.textContent;
       button.appendChild(note);
     }
     $('options').replaceChildren();
+    $('challenges').replaceChildren();
     $('party-mode').setAttribute('aria-pressed',party());
-    for (const mode of ['quick', 'duel', 'count', '301', '501']) {
-      const { name, rounds, start } = Darts.modes[mode];
+    const regular={quick:'9投で'+quickGoal+'点を狙う',duel:'2人で9投ずつ',count:'24投の合計点',301:'301点をゼロに',501:'501点をゼロに'};
+    for (const mode of [...Object.keys(Club.modes),'quick','duel','count','301','501']) {
+      const { name } = Darts.modes[mode];
+      const club=Object.hasOwn(Club.modes,mode);
       const choice = document.createElement('button');
       choice.className = 'mode-choice';
+      choice.dataset.game=mode;
+      if (club) choice.setAttribute('aria-haspopup','dialog');
       const title = document.createElement('b');
       title.textContent = name;
       if (mode === game.mode) {
@@ -684,17 +744,17 @@
         title.insertAdjacentHTML('beforeend','<svg><use href="#check"/></svg>');
       }
       const detail = document.createElement('span');
-      detail.textContent = start ? rounds + 'ラウンド以内に' + start + '点から0点へ' :
-        mode === 'duel' ? '2人で3投ずつ交代。各9投で勝負' :
-        mode === 'quick' ? '3ラウンド、9投で' + quickGoal + '点を目指す' :
-        rounds + 'ラウンド、合計' + rounds*3 + '投で競う';
+      detail.textContent = club ? ClubView.short[mode] : regular[mode];
       choice.append(title, detail);
-      choice.onclick = () => mode === game.mode && !game.finished ? $('modes').close() : confirmGame(mode);
-      $('options').appendChild(choice);
+      if (club) choice.insertAdjacentHTML('afterbegin',ClubView.icon(mode));
+      choice.onclick = () => club ? setupClub(mode) :
+        mode === game.mode && !game.finished ? $('modes').close() : confirmGame(mode);
+      $(club?'challenges':'options').appendChild(choice);
     }
     showDialog('modes');
   }
-  $('mode').onclick = chooseMode;
+  $('games').onclick = $('mode').onclick = chooseMode;
+  document.querySelectorAll('.back-to-games').forEach(b=>b.onclick=chooseMode);
   $('change').onclick = chooseMode;
   $('again').onclick = () => restart(game.mode, true);
 
@@ -727,10 +787,15 @@
     $('stats').replaceChildren();
     $('result').classList.toggle('duel', versus());
     $('result').classList.toggle('party-result', party());
+    $('result').classList.toggle('club-result', challengeMode());
     $('result-mode').textContent = Darts.modes[game.mode].name + ' ・ ' + level.toUpperCase();
     $('new-best').hidden = !newBest;
     $('result-figure').hidden = multiplayer();
     $('stats').hidden = multiplayer() || party();
+    if (challengeMode()) {
+      finish(ClubView.result(game,level));
+      return;
+    }
     if (party()) {
       PartyView.result(game, level);
       const won = multiplayer() ? new Set(game.scores).size>1 : game.score>=Party.goals[level];
@@ -793,5 +858,10 @@
 
   updateSoundButton();
   startTurn(true);
-  if (new URLSearchParams(location.search).get('mode') === 'party' || location.hash === '#party') setupParty();
+  const params=new URLSearchParams(location.search);
+  const entry=params.get('mode') || location.hash.slice(1);
+  if (entry==='party') setupParty(params.get('card'));
+  else if (entry==='games') chooseMode();
+  else if (Object.hasOwn(Club.modes,entry)) setupClub(entry);
+  else if (Object.hasOwn(Darts.modes,entry) && entry!=='quick') restart(entry);
 })();
