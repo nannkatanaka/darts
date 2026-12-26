@@ -54,6 +54,11 @@ const DartEffects = (() => {
     let frame, hideTimer, finishFrame, trail = [];
     const edge = 256;
 
+    // The callout starts hidden. Get the typeface ready before the first hit
+    // and keep one face throughout each animation, even on a slow connection.
+    const headlineFont = '1em Anton';
+    document.fonts?.load(headlineFont).catch(() => {});
+
     // Each changed digit turns over once. The accessible text always contains
     // the final score, including if the next throw interrupts the animation.
     function score(next, animate) {
@@ -125,6 +130,7 @@ const DartEffects = (() => {
     function title(hit, event) {
       const large = !!event.title;
       const ms = [650,715,830,890][event.tier];
+      label.classList.toggle('fallback', large && !document.fonts?.check(headlineFont));
       label.hidden = false;
       label.dataset.tier=event.tier;
       label.style.setProperty('--accent',paint[event.tone][0]);

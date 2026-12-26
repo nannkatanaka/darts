@@ -383,10 +383,11 @@ body[data-level="expert"] .difficulty i { box-shadow: .46em 0 currentColor, .92e
   display: grid;
   justify-items: center;
   align-items: center;
-  font: 400 calc(var(--diameter)*var(--headline))/1.02 'Anton',sans-serif;
+  font: 400 calc(var(--diameter)*var(--headline))/1.02 'Anton',var(--display);
   transform: rotate(-5deg) skewX(-6deg);
   isolation: isolate;
 }
+#callout.fallback .hit-title { font-family: var(--display); font-weight: 700; }
 .hit-title strong {
   font: inherit;
   letter-spacing: .018em;
